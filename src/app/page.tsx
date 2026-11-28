@@ -55,13 +55,13 @@ export default function HomePage() {
         </div>
 
         <div className="mt-10 rounded-2xl border border-dashed border-line p-5">
-          <p className="text-sm text-muted">{t.demo.notice} Откройте демо-кабинет:</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <ButtonLink href="/client" variant="outline" size="sm">
-              Кабинет клиента
-            </ButtonLink>
-            <ButtonLink href="/trainer" variant="outline" size="sm">
-              Кабинет тренера
+          <p className="text-sm text-muted">
+            Демо-режим: данные хранятся только в этом браузере. Можно войти как тренер или как любой тестовый клиент
+            и пройти весь путь — от записи до списания тренировки с абонемента.
+          </p>
+          <div className="mt-3">
+            <ButtonLink href="/login" variant="outline" size="sm">
+              Открыть демо
             </ButtonLink>
           </div>
         </div>

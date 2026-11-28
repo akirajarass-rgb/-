@@ -1,91 +1,97 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { t } from "@/i18n";
-import type { MembershipPlan } from "@/lib/types";
+import { recordPayment } from "@/lib/domain/rules";
+import { formatKzt } from "@/lib/format";
+import { act, useApp } from "@/lib/store/app-context";
+import type { PaymentMethod } from "@/lib/types";
 
-/** Ручная фиксация оплаты тренером */
-export function RecordPaymentButton({
-  clients,
-  plans,
-  today,
-}: {
-  clients: Array<{ id: string; name: string }>;
-  plans: MembershipPlan[];
-  today: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [planId, setPlanId] = useState(plans[0]?.id ?? "");
+/**
+ * Ручная фиксация оплаты тренером.
+ * Если выбран тариф — клиенту сразу выдаётся абонемент с этой даты.
+ */
+export function PaymentDialog({ open, onClose, clientId }: { open: boolean; onClose: () => void; clientId?: string }) {
+  const { st, today } = useApp();
+  const plans = st.plans.filter((p) => !p.archived);
+  const [planId, setPlanId] = useState(plans[1]?.id ?? plans[0]?.id ?? "");
   const plan = plans.find((p) => p.id === planId);
 
   return (
-    <>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        <Plus size={16} strokeWidth={2} aria-hidden />
-        {t.actions.recordPayment}
-      </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={t.actions.recordPayment}>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setOpen(false);
-          }}
-        >
-          <Field label="Клиент">
-            <Select required defaultValue="">
-              <option value="" disabled>
-                Выберите клиента
+    <Dialog open={open} onClose={onClose} title={t.actions.recordPayment}>
+      <form
+        key={String(open)}
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          const ok = act(
+            (s) =>
+              recordPayment(s, {
+                clientId: String(f.get("clientId")),
+                planId: planId || null,
+                amountKzt: Number(f.get("amount")),
+                date: String(f.get("date")),
+                method: String(f.get("method")) as PaymentMethod,
+                comment: String(f.get("comment") ?? ""),
+              }),
+            planId ? "Оплата сохранена, абонемент выдан" : "Оплата сохранена",
+          );
+          if (ok) onClose();
+        }}
+      >
+        <Field label="Клиент">
+          <Select name="clientId" required defaultValue={clientId ?? ""}>
+            <option value="" disabled>
+              Выберите клиента
+            </option>
+            {st.clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.firstName} {c.lastName}
               </option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            ))}
+          </Select>
+        </Field>
+        <Field label="За что" hint={plan ? `Выдаст абонемент: ${plan.sessions} трен., ${plan.validityDays} дней` : undefined}>
+          <Select value={planId} onChange={(e) => setPlanId(e.target.value)}>
+            {plans.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} — {formatKzt(p.priceKzt)}
+              </option>
+            ))}
+            <option value="">Другое (без абонемента)</option>
+          </Select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Сумма, ₸">
+            <Input key={planId} name="amount" type="number" min={1} step={1} defaultValue={plan?.priceKzt} required inputMode="numeric" />
           </Field>
-          <Field label="За что">
-            <Select value={planId} onChange={(e) => setPlanId(e.target.value)}>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
+          <Field label="Дата">
+            <Input name="date" type="date" defaultValue={today} required />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Сумма, ₸">
-              <Input key={planId} type="number" min={1} step={1} defaultValue={plan?.priceKzt} required inputMode="numeric" />
-            </Field>
-            <Field label="Дата">
-              <Input type="date" defaultValue={today} required />
-            </Field>
-          </div>
-          <Field label="Способ оплаты">
-            <Select defaultValue="transfer">
-              {Object.entries(t.paymentMethod).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Комментарий">
-            <Textarea placeholder="Необязательно" />
-          </Field>
-          <p className="text-xs text-muted">После сохранения клиенту автоматически выдаётся выбранный абонемент. {t.demo.notice}</p>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-              {t.actions.back}
-            </Button>
-            <Button type="submit">{t.actions.save}</Button>
-          </div>
-        </form>
-      </Dialog>
-    </>
+        </div>
+        <Field label="Способ оплаты">
+          <Select name="method" defaultValue="transfer">
+            {Object.entries(t.paymentMethod).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Комментарий">
+          <Textarea name="comment" placeholder="Необязательно" maxLength={200} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {t.actions.back}
+          </Button>
+          <Button type="submit">{t.actions.save}</Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

@@ -18,10 +18,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/format";
+import { AppProvider } from "@/lib/store/app-context";
+import { signOut, useAppState, useCurrentUser } from "@/lib/store/store";
 import type { Role } from "@/lib/types";
 import { Logo } from "./logo";
 
@@ -59,7 +61,49 @@ function isActive(pathname: string, href: string) {
   return root ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppShell({ role, userName, children }: { role: Role; userName: string; children: ReactNode }) {
+/**
+ * Каркас кабинета + «охрана входа».
+ * Пускает в кабинет только пользователя с нужной ролью, остальных отправляет на страницу входа.
+ */
+export function AppShell({ role, children }: { role: Role; children: ReactNode }) {
+  const st = useAppState();
+  const user = useCurrentUser();
+  const router = useRouter();
+  const me = st && user?.role === "client" ? st.clients.find((c) => c.id === user.clientId) ?? null : null;
+  const allowed = !!st && !!user && user.role === role && (role === "trainer" || !!me);
+  // При выходе не отправляем на страницу входа — пользователь сам уходит на главную
+  const leaving = useRef(false);
+
+  useEffect(() => {
+    // user === undefined — данные ещё загружаются, ждём
+    if (st && user !== undefined && !allowed && !leaving.current) router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }, [st, user, allowed, router]);
+
+  if (!allowed) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Загрузка">
+        <span className="steel h-8 w-8 animate-pulse rounded-lg" />
+      </div>
+    );
+  }
+
+  const userName = role === "trainer" ? `${st.trainer.firstName} ${st.trainer.lastName}` : `${me!.firstName} ${me!.lastName}`;
+  const logout = () => {
+    leaving.current = true;
+    router.push("/");
+    signOut();
+  };
+
+  return (
+    <AppProvider value={{ st, user: user!, me, logout }}>
+      <Shell role={role} userName={userName} onLogout={logout}>
+        {children}
+      </Shell>
+    </AppProvider>
+  );
+}
+
+function Shell({ role, userName, onLogout, children }: { role: Role; userName: string; onLogout: () => void; children: ReactNode }) {
   const pathname = usePathname();
   const items = NAV[role];
   const needsMore = items.length > 5;
@@ -88,13 +132,13 @@ export function AppShell({ role, userName, children }: { role: Role; userName: s
             <div className="font-medium">{userName}</div>
             <div className="text-xs text-muted">{role === "trainer" ? "Тренер" : "Клиент"}</div>
           </div>
-          <Link
-            href="/"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted transition-colors hover:bg-card hover:text-text"
+          <button
+            onClick={onLogout}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted transition-colors hover:bg-card hover:text-text"
           >
             <LogOut size={18} strokeWidth={1.5} aria-hidden />
             {t.nav.logout}
-          </Link>
+          </button>
         </div>
       </aside>
 
@@ -152,13 +196,13 @@ export function AppShell({ role, userName, children }: { role: Role; userName: s
                 onClick={() => setMoreOpen(false)}
               />
             ))}
-            <Link
-              href="/"
-              className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-muted hover:bg-card hover:text-text"
+            <button
+              onClick={onLogout}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-muted hover:bg-card hover:text-text"
             >
               <LogOut size={18} strokeWidth={1.5} aria-hidden />
               {t.nav.logout}
-            </Link>
+            </button>
           </div>
         </div>
       )}

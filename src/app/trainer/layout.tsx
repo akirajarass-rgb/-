@@ -1,11 +1,6 @@
 import { AppShell } from "@/components/layout/app-shell";
-import { trainer } from "@/lib/mock/data";
 
-/** Каркас кабинета тренера */
+/** Каркас кабинета тренера: меню + проверка, что вошёл именно тренер */
 export default function TrainerLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <AppShell role="trainer" userName={`${trainer.firstName} ${trainer.lastName}`}>
-      {children}
-    </AppShell>
-  );
+  return <AppShell role="trainer">{children}</AppShell>;
 }

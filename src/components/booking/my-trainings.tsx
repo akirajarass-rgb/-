@@ -3,30 +3,39 @@
 import { CalendarX2 } from "lucide-react";
 import { useState } from "react";
 import { SessionRow } from "@/components/schedule/session-row";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { EmptyState } from "@/components/ui/misc";
+import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { Pill, StatusBadge } from "@/components/ui/status-badge";
 import { t } from "@/i18n";
 import { endTime, formatDayFull } from "@/lib/date";
-import type { Booking, Service, Session } from "@/lib/types";
+import { cancelBooking, isLateCancel } from "@/lib/domain/rules";
+import { pastClientBookings, serviceName, upcomingClientBookings } from "@/lib/domain/selectors";
+import { act, useApp } from "@/lib/store/app-context";
+import type { Booking, Session } from "@/lib/types";
 
-export interface TrainingItem {
-  booking: Booking;
-  session: Session;
-  service: Service;
-}
+type Item = { booking: Booking; session: Session };
 
-/** Вкладки «Предстоящие / История» и окно отмены записи */
-export function MyTrainings({ upcoming, history }: { upcoming: TrainingItem[]; history: TrainingItem[] }) {
+/** «Мои тренировки»: вкладки «Предстоящие / История», отмена и перенос */
+export function MyTrainings() {
+  const { st, me, now, nowMs } = useApp();
+  const upcoming = upcomingClientBookings(st, me!.id, nowMs);
+  const history = pastClientBookings(st, me!.id, nowMs);
   const [tab, setTab] = useState<"upcoming" | "history">("upcoming");
-  const [toCancel, setToCancel] = useState<TrainingItem | null>(null);
+  const [toCancel, setToCancel] = useState<Item | null>(null);
   const list = tab === "upcoming" ? upcoming : history;
+  const late = toCancel ? isLateCancel(st, toCancel.session, now) : false;
 
   return (
     <>
+      <PageHeader
+        title="Мои тренировки"
+        subtitle="Ваши записи и история посещений"
+        action={<ButtonLink href="/client/book" size="sm">{t.actions.book}</ButtonLink>}
+      />
+
       <Segmented
         label="Тренировки"
         value={tab}
@@ -46,20 +55,26 @@ export function MyTrainings({ upcoming, history }: { upcoming: TrainingItem[]; h
               <SessionRow
                 key={item.booking.id}
                 session={item.session}
-                service={item.service}
+                title={serviceName(st, item.session.serviceId)}
+                meta={item.session.cancelled ? "отменена тренером" : undefined}
                 right={
                   tab === "upcoming" ? (
                     <>
                       <StatusBadge status={item.booking.status} className="hidden sm:inline-flex" />
-                      <Button variant="outline" size="sm" disabled title="Перенос появится на этапе 4">
-                        {t.actions.reschedule}
-                      </Button>
+                      {!isLateCancel(st, item.session, now) && (
+                        <ButtonLink href={`/client/book?reschedule=${item.booking.id}`} variant="outline" size="sm">
+                          {t.actions.reschedule}
+                        </ButtonLink>
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => setToCancel(item)}>
                         {t.actions.cancel}
                       </Button>
                     </>
                   ) : (
-                    <StatusBadge status={item.booking.status} />
+                    <>
+                      {item.booking.lateCancel && <Pill>поздняя отмена</Pill>}
+                      <StatusBadge status={item.booking.status} />
+                    </>
                   )
                 }
               />
@@ -72,18 +87,28 @@ export function MyTrainings({ upcoming, history }: { upcoming: TrainingItem[]; h
         {toCancel && (
           <div className="space-y-4">
             <p className="text-sm">
-              {toCancel.service.name}, <span>{formatDayFull(toCancel.session.date)}</span>,{" "}
+              {serviceName(st, toCancel.session.serviceId)}, {formatDayFull(toCancel.session.date)},{" "}
               {toCancel.session.start}–{endTime(toCancel.session.start, toCancel.session.durationMin)}
             </p>
-            <p className="text-sm text-muted">
-              Если до начала меньше 12 часов, тренер может засчитать отмену как неявку, и тренировка спишется с абонемента.
-            </p>
-            <p className="text-xs text-muted">{t.demo.notice}</p>
+            {late ? (
+              <p className="rounded-xl border border-text/30 p-3 text-sm">
+                До начала меньше {st.settings.cancelHours} ч. Отмена будет поздней: тренер может засчитать её как неявку, и
+                тренировка спишется с абонемента.
+              </p>
+            ) : (
+              <p className="text-sm text-muted">Отмена бесплатная — тренировка не спишется.</p>
+            )}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setToCancel(null)}>
                 {t.actions.back}
               </Button>
-              <Button variant="outline" onClick={() => setToCancel(null)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (act((s) => cancelBooking(s, { bookingId: toCancel.booking.id, by: "client" }, now), "Запись отменена"))
+                    setToCancel(null);
+                }}
+              >
                 Да, отменить
               </Button>
             </div>

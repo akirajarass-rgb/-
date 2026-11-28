@@ -1,7 +1,7 @@
 /*
   Типы данных приложения.
-  Они повторяют будущие таблицы базы данных (этап 2), поэтому
-  когда мы заменим тестовые данные на Supabase, интерфейс менять не придётся.
+  Они повторяют будущие таблицы базы данных, поэтому при переходе
+  на Supabase интерфейс менять не придётся.
 */
 
 export type Role = "trainer" | "client";
@@ -16,6 +16,8 @@ export interface Service {
   kind: "individual" | "group";
   /** Максимум участников (для индивидуальных = 1) */
   capacity: number;
+  /** Удалённое направление скрыто, но старые тренировки по нему сохраняются */
+  archived?: boolean;
 }
 
 /** Статус записи клиента (таблица bookings) */
@@ -31,6 +33,8 @@ export interface Session {
   start: string;
   durationMin: number;
   capacity: number;
+  /** Тренировку отменил тренер */
+  cancelled?: boolean;
 }
 
 export interface Booking {
@@ -38,6 +42,12 @@ export interface Booking {
   sessionId: string;
   clientId: string;
   status: BookingStatus;
+  /** Когда создана запись (ISO-время) */
+  createdAt: string;
+  /** С какого абонемента списано занятие (заполняется при отметке посещения) */
+  membershipId?: string | null;
+  /** Клиент отменил позже разрешённого срока */
+  lateCancel?: boolean;
 }
 
 export interface Client {
@@ -51,6 +61,13 @@ export interface Client {
   trainerNote: string;
 }
 
+export interface Trainer {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+}
+
 /** Тариф (таблица membership_plans) */
 export interface MembershipPlan {
   id: string;
@@ -58,6 +75,7 @@ export interface MembershipPlan {
   sessions: number;
   priceKzt: number;
   validityDays: number;
+  archived?: boolean;
 }
 
 /** Абонемент, выданный клиенту (таблица client_memberships) */
@@ -71,13 +89,17 @@ export interface ClientMembership {
   sessionsUsed: number;
 }
 
+export type PaymentMethod = "cash" | "card" | "transfer";
+
 export interface Payment {
   id: string;
   clientId: string;
   amountKzt: number;
   date: string;
-  method: "cash" | "card" | "transfer";
+  method: PaymentMethod;
   comment: string;
+  /** Абонемент, выданный по этой оплате */
+  membershipId?: string | null;
 }
 
 /** Рабочие часы тренера по дням недели: 1 = понедельник … 7 = воскресенье */
@@ -87,3 +109,39 @@ export interface WorkingDay {
   from: string;
   to: string;
 }
+
+/** Отдельный выходной: отпуск, праздник */
+export interface DayOff {
+  date: string;
+  reason: string;
+}
+
+export interface Settings {
+  /** За сколько часов до начала можно отменить бесплатно */
+  cancelHours: number;
+  /** На сколько дней вперёд открыта запись */
+  bookingWindowDays: number;
+  /** Подтверждать записи автоматически */
+  autoConfirm: boolean;
+  /** Списывать тренировку с абонемента при неявке */
+  chargeNoShow: boolean;
+}
+
+/** Всё состояние приложения. На этапе с базой каждое поле станет таблицей. */
+export interface AppState {
+  version: 1;
+  trainer: Trainer;
+  services: Service[];
+  sessions: Session[];
+  bookings: Booking[];
+  clients: Client[];
+  plans: MembershipPlan[];
+  memberships: ClientMembership[];
+  payments: Payment[];
+  workingHours: WorkingDay[];
+  daysOff: DayOff[];
+  settings: Settings;
+}
+
+/** Кто вошёл в приложение */
+export type CurrentUser = { role: "trainer" } | { role: "client"; clientId: string };

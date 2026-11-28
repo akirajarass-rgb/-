@@ -26,10 +26,30 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cn(control, "h-auto min-h-24 py-3", className)} {...props} />;
 }
 
-export function Switch({ defaultChecked, label }: { defaultChecked?: boolean; label: string }) {
+export function Switch({
+  defaultChecked,
+  checked,
+  onChange,
+  label,
+  name,
+}: {
+  defaultChecked?: boolean;
+  checked?: boolean;
+  onChange?: (v: boolean) => void;
+  label: string;
+  name?: string;
+}) {
   return (
-    <label className="relative inline-flex cursor-pointer items-center">
-      <input type="checkbox" defaultChecked={defaultChecked} className="peer sr-only" aria-label={label} />
+    <label className="relative inline-flex shrink-0 cursor-pointer items-center">
+      <input
+        type="checkbox"
+        name={name}
+        defaultChecked={defaultChecked}
+        checked={checked}
+        onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
+        className="peer sr-only"
+        aria-label={label}
+      />
       <span className="h-6 w-11 rounded-full border border-line bg-surface transition-colors peer-checked:border-accent peer-checked:bg-accent/30" />
       <span className="absolute left-1 h-4 w-4 rounded-full bg-muted transition-all peer-checked:translate-x-5 peer-checked:bg-text" />
     </label>
