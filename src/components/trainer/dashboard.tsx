@@ -110,7 +110,7 @@ export function TrainerDashboard() {
             {expiring.map(({ client, membership }) => (
               <Link
                 key={client.id}
-                href={`/trainer/clients/${client.id}`}
+                href={`/trainer/clients/view?id=${client.id}`}
                 className="flex items-center justify-between gap-3 border-b border-line/60 py-3 text-sm last:border-0 hover:text-accent"
               >
                 <span className="truncate">

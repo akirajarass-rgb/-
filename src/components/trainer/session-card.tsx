@@ -76,7 +76,7 @@ export function SessionCard({ session }: { session: Session }) {
         <ul className="mt-3 border-t border-line/60 pt-1">
           {participants.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <Link href={`/trainer/clients/${b.clientId}`} className="min-w-0 truncate hover:text-accent">
+              <Link href={`/trainer/clients/view?id=${b.clientId}`} className="min-w-0 truncate hover:text-accent">
                 {clientName(st, b.clientId)}
               </Link>
               <div className="flex flex-wrap items-center justify-end gap-2">

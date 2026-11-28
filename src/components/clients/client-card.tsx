@@ -2,7 +2,6 @@
 
 import { ChevronLeft, Lock, Mail, Phone, UserX } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useState } from "react";
 import { PaymentDialog } from "@/components/finance/payment-dialog";
 import { SessionRow } from "@/components/schedule/session-row";
@@ -29,7 +28,8 @@ import { act, useApp } from "@/lib/store/app-context";
 
 /** Карточка клиента для тренера */
 export function ClientCard() {
-  const { id } = useParams<{ id: string }>();
+  // Адрес вида /trainer/clients/view?id=c1 — так страницу можно опубликовать как статический сайт
+  const [id] = useState(() => new URLSearchParams(window.location.search).get("id") ?? "");
   const { st, nowMs, today } = useApp();
   const client = getClient(st, id);
   const [payOpen, setPayOpen] = useState(false);

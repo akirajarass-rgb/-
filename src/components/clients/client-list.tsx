@@ -52,7 +52,7 @@ export function ClientList() {
             return (
               <Link
                 key={c.id}
-                href={`/trainer/clients/${c.id}`}
+                href={`/trainer/clients/view?id=${c.id}`}
                 className="flex items-center gap-3 border-b border-line/60 px-4 py-3.5 transition-colors last:border-0 hover:bg-card-hover sm:px-5"
               >
                 <Avatar firstName={c.firstName} lastName={c.lastName} />

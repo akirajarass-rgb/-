@@ -78,7 +78,7 @@ export function MembershipsView() {
             return (
               <Link
                 key={m.id}
-                href={`/trainer/clients/${client.id}`}
+                href={`/trainer/clients/view?id=${client.id}`}
                 className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 transition-colors hover:text-accent sm:grid-cols-[1.2fr_1fr_8rem_6rem]"
               >
                 <span className="truncate font-medium">

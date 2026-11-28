@@ -56,7 +56,9 @@ const NAV: Record<Role, NavItem[]> = {
 /** На телефоне в нижнем меню помещается 5 пунктов; остальное — в «Ещё» */
 const MOBILE_LIMIT = 4;
 
-function isActive(pathname: string, href: string) {
+function isActive(rawPathname: string, href: string) {
+  // На статическом сайте адреса заканчиваются на «/»: /trainer/ → /trainer
+  const pathname = rawPathname.length > 1 ? rawPathname.replace(/\/$/, "") : rawPathname;
   const root = href.split("/").length === 2; // "/client", "/trainer"
   return root ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -69,6 +71,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   const st = useAppState();
   const user = useCurrentUser();
   const router = useRouter();
+  const pathname = usePathname();
   const me = st && user?.role === "client" ? st.clients.find((c) => c.id === user.clientId) ?? null : null;
   const allowed = !!st && !!user && user.role === role && (role === "trainer" || !!me);
   // При выходе не отправляем на страницу входа — пользователь сам уходит на главную
@@ -76,8 +79,8 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
 
   useEffect(() => {
     // user === undefined — данные ещё загружаются, ждём
-    if (st && user !== undefined && !allowed && !leaving.current) router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
-  }, [st, user, allowed, router]);
+    if (st && user !== undefined && !allowed && !leaving.current) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [st, user, allowed, router, pathname]);
 
   if (!allowed) {
     return (
